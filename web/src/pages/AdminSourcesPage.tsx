@@ -75,7 +75,7 @@ export default function AdminSourcesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Sources</h1>
+          <h1 className="text-title">Sources</h1>
           <p className="text-sm text-slate-600">Websites the collector watches for AI news. {data.filter((s) => s.isActive).length} of {data.length} are on.</p>
         </div>
         {editing === null && <button className="btn-primary" onClick={() => setEditing('new')}>Add source</button>}
@@ -99,7 +99,7 @@ export default function AdminSourcesPage() {
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b-2 border-ink text-sm text-ink-mute">
               <tr>
                 <th className="px-5 py-3 font-semibold">Source</th>
                 <th className="px-3 py-3 font-semibold">Points</th>
@@ -114,7 +114,7 @@ export default function AdminSourcesPage() {
               {data.map((s) => (
                 <tr key={s.sourceId} className="hover:bg-slate-50">
                   <td className="max-w-xs px-5 py-3">
-                    <p className="font-medium text-slate-900">{s.name} <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase text-slate-600">{s.sourceType}</span></p>
+                    <p className="font-medium text-slate-900">{s.name} <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{s.sourceType}</span></p>
                     <a href={s.url} target="_blank" rel="noreferrer" className="block truncate text-xs text-slate-500 hover:text-indigo-700 hover:underline" title={s.url}>{s.url}</a>
                   </td>
                   <td className="px-3 py-3">{s.baseWeight}</td>

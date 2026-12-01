@@ -13,7 +13,10 @@ import type {
   ImportanceLevel,
   NewsView,
   PipelineStatusView,
+  PrioritiesRequest,
+  PrioritiesView,
   ProfileView,
+  ReasonView,
   SourceView,
 } from '../types';
 import { maskContact, validateContact, validateEmail } from '../lib/validation';
@@ -45,9 +48,27 @@ interface MockDb {
   channels: MockChannel[];
   profiles: Record<number, ProfileView>;
   deliveries: (DeliveryView & { userId: number })[];
+  /** Personal priorities per user (UC-23). Missing in databases saved before they existed. */
+  priorities?: Record<number, PrioritiesRequest>;
   /** Source list the admin screens edit. Missing in databases saved before UC-9, so it is filled on first use. */
   adminSources?: AdminSourceView[];
 }
+
+/** The six keyword topics of Table 6-6b, with rough patterns for the fake headlines. */
+const MOCK_TOPICS = [
+  { ruleId: 1, code: 'K1', name: 'New model release', weight: 40, match: /\b(launch\w*|releas\w*|introduc\w*|unveil\w*|generally available)\b/i },
+  { ruleId: 2, code: 'K2', name: 'Model shutdown or breaking API change', weight: 40, match: /\b(retire\w*|deprecat\w*|shutdown|shut down|breaking change)\b/i },
+  { ruleId: 3, code: 'K3', name: 'Price change', weight: 20, match: /\b(price|prices|pricing)\b/i },
+  { ruleId: 4, code: 'K4', name: 'Funding or acquisition', weight: 20, match: /\b(funding|raises|acquires|acquisition)\b/i },
+  { ruleId: 5, code: 'K5', name: 'Law or regulation', weight: 20, match: /\b(regulation|law|laws|executive order|ai act)\b/i },
+  { ruleId: 6, code: 'K6', name: 'Event, webinar or hiring post', weight: -20, match: /\b(meetup|webinar|join us|hiring)\b/i },
+];
+
+const clamp = (n: number) => Math.max(0, Math.min(100, n));
+const levelFor = (n: number): ImportanceLevel => (n >= 70 ? 'high' : n >= 40 ? 'medium' : 'low');
+const escapeRegex = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Whole word, any case; a space matches any run of spaces (as on the server). */
+const wordRegex = (w: string) => new RegExp('(?<!\\w)' + escapeRegex(w).replace(/ /g, '\\s+') + '(?!\\w)', 'i');
 
 const emptyDb = (): MockDb => ({
   nextId: 1,
@@ -329,20 +350,88 @@ export class MockApiClient implements ApiClient {
 
   async getNews(limit = 10): Promise<NewsView[]> {
     await wait(200);
-    const followed = new Set(this.db.profiles[this.requireUser()].followedSourceIds);
+    return this.scoredNews(limit, this.myPriorities());
+  }
+
+  async getPriorities(): Promise<PrioritiesView> {
+    await wait(150);
+    return this.prioritiesView(this.myPriorities());
+  }
+
+  async setPriorities(req: PrioritiesRequest): Promise<PrioritiesView> {
+    await wait(300);
+    const clean = this.checkPriorities(req);
+    this.db.priorities = { ...(this.db.priorities ?? {}), [this.requireUser()]: clean };
+    this.save();
+    return this.prioritiesView(clean);
+  }
+
+  async previewPriorities(req: PrioritiesRequest): Promise<NewsView[]> {
+    await wait(120);
+    return this.scoredNews(12, this.checkPriorities(req));
+  }
+
+  private myPriorities(): PrioritiesRequest {
+    return this.db.priorities?.[this.requireUser()] ?? { topics: [], watchWords: [] };
+  }
+
+  private prioritiesView(p: PrioritiesRequest): PrioritiesView {
+    const mine = new Map(p.topics.map((t) => [t.ruleId, t.adjustment]));
+    return {
+      topics: MOCK_TOPICS.map((t) => ({ ...t, adjustment: mine.get(t.ruleId) ?? 0 })),
+      watchWords: p.watchWords,
+    };
+  }
+
+  private checkPriorities(req: PrioritiesRequest): PrioritiesRequest {
+    const seen = new Set<string>();
+    const watchWords = [];
+    for (const w of req.watchWords) {
+      const word = w.word.trim().split(/\s+/).join(' ');
+      if (word.length < 2 || word.length > 40) throw new ApiError(`"${word}" can't be watched. Use 2 to 40 characters.`, 422);
+      if (!seen.has(word.toLowerCase())) {
+        seen.add(word.toLowerCase());
+        watchWords.push({ word, points: w.points });
+      }
+    }
+    if (watchWords.length > 20) throw new ApiError('Up to 20 watch words.', 422);
+    return { topics: req.topics.filter((t) => t.adjustment !== 0), watchWords };
+  }
+
+  /** Fake headlines with Equation 6.1 (approximately) and 6.2 for the given priorities. */
+  private scoredNews(limit: number, p: PrioritiesRequest): NewsView[] {
+    const profile = this.db.profiles[this.requireUser()];
+    const followed = new Set(profile.followedSourceIds);
+    const adjust = new Map(p.topics.map((t) => [t.ruleId, t.adjustment]));
+    const rank = { low: 0, medium: 1, high: 2 } as const;
     const now = Date.now();
     return FAKE_NEWS.map((news, i) => ({ news, i }))
       .filter(({ news }) => followed.has(news.sourceId))
       .slice(0, limit)
-      .map(({ news, i }) => ({
-        itemId: i + 1,
-        title: news.title,
-        link: slugLink(news.title, news.sourceId),
-        sourceName: FAKE_SOURCES.find((s) => s.sourceId === news.sourceId)!.name,
-        summary: null,
-        importanceLevel: null, // not scored until the classifier is merged
-        publishedAt: new Date(now - (i + 1) * 2.5 * 3600 * 1000).toISOString(),
-      }));
+      .map(({ news, i }) => {
+        const source = FAKE_SOURCES.find((s) => s.sourceId === news.sourceId)!;
+        const topics = MOCK_TOPICS.filter((t) => t.match.test(news.title));
+        const base = clamp(source.baseWeight + topics.reduce((sum, t) => sum + t.weight, 0));
+        const reasons: ReasonView[] = [];
+        for (const t of topics) if (adjust.get(t.ruleId)) reasons.push({ kind: 'topic', label: t.name, points: adjust.get(t.ruleId)! });
+        for (const w of p.watchWords) if (wordRegex(w.word).test(news.title)) reasons.push({ kind: 'word', label: w.word, points: w.points });
+        const personal = clamp(base + reasons.reduce((sum, r) => sum + r.points, 0));
+        const level = levelFor(personal);
+        return {
+          itemId: i + 1,
+          title: news.title,
+          link: slugLink(news.title, news.sourceId),
+          sourceName: source.name,
+          summary: null,
+          importanceLevel: levelFor(base),
+          publishedAt: new Date(now - (i + 1) * 2.5 * 3600 * 1000).toISOString(),
+          importanceScore: base,
+          personalScore: personal,
+          personalLevel: level,
+          reasons,
+          notifies: rank[level] >= rank[profile.defaultThreshold],
+        };
+      });
   }
 
   // ---------------- History ----------------

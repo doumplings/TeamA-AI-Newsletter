@@ -1,0 +1,15 @@
+# Coverage settings for run_tests.py (pytest-cov). Statement coverage, as reported in
+# Report 3, Table 38. Test code and developer tools are left out of the measurement.
+[run]
+omit =
+    */.venv/*
+    */tests/*
+    */conftest.py
+    web/*
+    postman/*
+    run_tests.py
+    scripts/*
+
+[report]
+skip_empty = True
+precision = 0

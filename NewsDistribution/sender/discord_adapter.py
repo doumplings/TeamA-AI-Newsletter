@@ -112,7 +112,8 @@ class DiscordAdapter(ChannelAdapter):
         try:
             return float(resp.json()["retry_after"])      # seconds, may be fractional
         except (ValueError, KeyError, TypeError):
-            pass
+            # No JSON body or no number in it: use the Retry-After header below.
+            log.debug("429 body has no retry_after; using the Retry-After header")
         try:
             return float(resp.headers["Retry-After"])
         except (KeyError, ValueError):

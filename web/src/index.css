@@ -2,22 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-paper font-sans text-ink antialiased; font-feature-settings: 'ss01'; }
+  h1, h2, h3 { text-wrap: balance; }
+  /* Scores and counts line up in columns. */
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* The highlighter: a watch word inside a headline, or a story that reaches you. */
+  mark {
+    @apply rounded-[3px] bg-mark text-ink;
+    padding: 0 0.12em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  :focus-visible { outline: 2px solid #1A1F36; outline-offset: 2px; }
+
+  /* The landing page's one entrance: score bars fill from zero, once. */
+  .grow-bar { transform-origin: left center; animation: grow-bar 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  @keyframes grow-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+}
+
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition
-      focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2
-      disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper
+      disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-primary { @apply btn bg-indigo-600 text-white hover:bg-indigo-500; }
-  .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
-  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
-  .btn-danger { @apply btn text-rose-600 hover:bg-rose-50; }
+  .btn-primary { @apply btn bg-ink text-white hover:bg-ink-soft; }
+  .btn-secondary { @apply btn border border-rule bg-white text-ink hover:border-ink-mute; }
+  .btn-ghost { @apply btn text-ink-mute hover:bg-ink/5 hover:text-ink; }
+  .btn-danger { @apply btn text-rose-700 hover:bg-rose-50; }
+  .btn-mark { @apply btn bg-mark text-ink hover:bg-mark-deep/80; }
 
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400
-      focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20;
+    @apply block w-full rounded-md border border-rule bg-white px-3 py-2.5 text-sm text-ink placeholder-slate-400
+      focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/15;
   }
-  .input-error { @apply border-rose-400 focus:border-rose-500 focus:ring-rose-500/20; }
-  .label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
-  .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
+  .input-error { @apply border-rose-400 focus:border-rose-600 focus:ring-rose-500/20; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-ink; }
+  .card { @apply rounded-lg border border-rule bg-white; }
+  /* A titled block on a page: no box, just a rule above it. */
+  .panel { @apply border-t-2 border-ink pt-4; }
+  .headline { @apply font-serif text-[1.06rem] font-medium leading-snug text-ink; }
 }

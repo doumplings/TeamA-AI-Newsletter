@@ -217,9 +217,9 @@ function TelegramConnector({ onConnected }: { onConnected: (channel: ChannelView
       )}
 
       {state === 'waiting' ? (
-        <p className="flex items-center gap-2 text-sm font-medium text-sky-900">
+        <p className="flex items-center gap-2 text-sm font-medium text-ink">
           <Spinner /> Waiting for you to press <strong>Start</strong> in Telegram…
-          {!live && <span className="font-normal text-sky-800">(demo mode: we will pretend you did in a few seconds)</span>}
+          {!live && <span className="font-normal text-ink-mute">(demo mode: we will pretend you did in a few seconds)</span>}
         </p>
       ) : (
         state !== 'expired' && (
@@ -228,7 +228,7 @@ function TelegramConnector({ onConnected }: { onConnected: (channel: ChannelView
       )}
 
       {hasLink && live && (
-        <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+        <div className="space-y-2 rounded-lg border border-rule bg-white p-3 text-xs text-ink">
           <p>
             Telegram didn't open? Open <strong>@{botName(link)}</strong> in Telegram (or{' '}
             <a href={link} target="_blank" rel="noreferrer" className="font-semibold underline">in the browser</a>) and send this message:
@@ -239,7 +239,7 @@ function TelegramConnector({ onConnected }: { onConnected: (channel: ChannelView
               {copied ? '✓ Copied' : 'Copy'}
             </button>
           </div>
-          <p className="text-sky-800">This page notices within 2 seconds either way.</p>
+          <p className="text-ink-mute">This page notices within 2 seconds either way.</p>
         </div>
       )}
       {error && <Alert>{error}</Alert>}

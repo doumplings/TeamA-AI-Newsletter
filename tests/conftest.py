@@ -35,6 +35,8 @@ def engine():
         pytest.skip(f"needs a local PostgreSQL server: {e}")
     with psycopg.connect(f"dbname={TEST_DB}", autocommit=True) as conn:
         conn.execute(SCHEMA.read_text(encoding="utf-8"))
+        for migration in sorted((SCHEMA.parent / "migrations").glob("*.sql")):
+            conn.execute(migration.read_text(encoding="utf-8"))
     engine = make_engine(f"postgresql+psycopg:///{TEST_DB}")
     yield engine
     engine.dispose()

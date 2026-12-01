@@ -90,6 +90,13 @@ class SourceView(CamelModel):
     is_active: bool
 
 
+class ReasonView(CamelModel):
+    """One personal adjustment (Equation 6.4): a weighted topic or a watch word, and its points."""
+    kind: str  # "topic" or "word"
+    label: str
+    points: int
+
+
 class DeliveryView(CamelModel):
     delivery_id: int
     title: str
@@ -99,6 +106,10 @@ class DeliveryView(CamelModel):
     channel_type: ChannelType
     status: DeliveryStatus
     sent_at: datetime | None
+    importance_score: int | None = None
+    personal_score: int | None = None   # the subscriber's own score when it was queued
+    personal_level: ImportanceLevel | None = None
+    reasons: list[ReasonView] = []
 
 
 class NewsView(CamelModel):
@@ -109,6 +120,39 @@ class NewsView(CamelModel):
     summary: str | None
     importance_level: ImportanceLevel | None  # None until the classifier has scored it
     published_at: datetime
+    importance_score: int | None = None
+    personal_score: int | None = None   # Equation 6.4 for the signed-in subscriber
+    personal_level: ImportanceLevel | None = None
+    reasons: list[ReasonView] = []
+    notifies: bool = False              # personal level reaches the subscriber's default level
+
+
+class TopicView(CamelModel):
+    rule_id: int
+    code: str
+    name: str
+    weight: int       # the topic's points for everyone (Table 6-6b)
+    adjustment: int   # this subscriber's own change, 0 for none
+
+
+class WatchWordView(CamelModel):
+    word: str = Field(min_length=2, max_length=40)
+    points: int = Field(ge=-50, le=50)
+
+
+class PrioritiesView(CamelModel):
+    topics: list[TopicView]
+    watch_words: list[WatchWordView]
+
+
+class TopicSetting(CamelModel):
+    rule_id: int
+    adjustment: int = Field(ge=-40, le=40)
+
+
+class PrioritiesRequest(CamelModel):
+    topics: list[TopicSetting] = []
+    watch_words: list[WatchWordView] = Field(default=[], max_length=20)
 
 
 class HistoryPageView(CamelModel):

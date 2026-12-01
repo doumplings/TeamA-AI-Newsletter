@@ -43,6 +43,13 @@ export interface SourceView {
   isActive: boolean;
 }
 
+/** One personal adjustment (Equation 6.4): a topic you weighted, or a word you watch. */
+export interface ReasonView {
+  kind: 'topic' | 'word';
+  label: string;
+  points: number;
+}
+
 export interface DeliveryView {
   deliveryId: number;
   title: string;
@@ -52,6 +59,12 @@ export interface DeliveryView {
   channelType: ChannelType;
   status: DeliveryStatus;
   sentAt: string | null;
+  /** The story's score for everyone (0-100). */
+  importanceScore?: number | null;
+  /** Your score when it was sent, after your priorities. */
+  personalScore?: number | null;
+  personalLevel?: ImportanceLevel | null;
+  reasons?: ReasonView[];
 }
 
 /** An item the collector stored; importanceLevel stays null until it is scored. */
@@ -63,6 +76,39 @@ export interface NewsView {
   summary: string | null;
   importanceLevel: ImportanceLevel | null;
   publishedAt: string;
+  importanceScore?: number | null;
+  personalScore?: number | null;
+  personalLevel?: ImportanceLevel | null;
+  reasons?: ReasonView[];
+  /** True when your level for this story reaches your default level. */
+  notifies?: boolean;
+}
+
+/** A scoring topic (a rule of Table 6-6b) and your own adjustment to it. */
+export interface TopicView {
+  ruleId: number;
+  code: string;
+  name: string;
+  /** Points the topic adds for everyone. */
+  weight: number;
+  /** Your change, from -40 to +40; 0 = as for everyone. */
+  adjustment: number;
+}
+
+export interface WatchWord {
+  word: string;
+  /** Positive raises a story that mentions it, negative lowers it. */
+  points: number;
+}
+
+export interface PrioritiesView {
+  topics: TopicView[];
+  watchWords: WatchWord[];
+}
+
+export interface PrioritiesRequest {
+  topics: { ruleId: number; adjustment: number }[];
+  watchWords: WatchWord[];
 }
 
 export interface HistoryPageView {

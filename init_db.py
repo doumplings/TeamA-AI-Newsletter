@@ -1,5 +1,6 @@
-"""Set up a new database: create the tables from schema.sql, then add the default
-sources and scoring rules. Safe to run again; an existing schema is left alone.
+"""Set up a new database: create the tables from schema.sql, apply the migrations in
+migrations/, then add the default sources and scoring rules. Safe to run again: an
+existing schema is left alone and each migration only adds what is missing.
 
     python init_db.py            # uses DATABASE_URL from .env (repo root or api/)
     python init_db.py --check    # only show what is in the database
@@ -43,6 +44,20 @@ def create_schema(engine):
         raw.close()
 
 
+def apply_migrations(engine):
+    """Run every file in migrations/ in name order; each one is written to be safe to repeat."""
+    files = sorted((ROOT / "migrations").glob("*.sql"))
+    raw = engine.raw_connection()
+    try:
+        connection = raw.driver_connection
+        connection.autocommit = True
+        for path in files:
+            connection.execute(path.read_text(encoding="utf-8"))
+    finally:
+        raw.close()
+    return [path.name for path in files]
+
+
 def close_public_data_api(engine):
     """On Supabase, keep the tables out of the auto-generated public REST API.
 
@@ -79,12 +94,16 @@ def main():
             else:
                 create_schema(engine)
                 print("Created the schema from schema.sql.")
+            applied = apply_migrations(engine)
+            if applied:
+                print("Migrations up to date: " + ", ".join(applied))
             closed = close_public_data_api(engine)
             if closed:
                 print(f"Supabase: row-level security turned on for {closed} tables (closes the public REST API).")
             factory = make_session_factory(engine)
             seed_source(factory)
-            seed_rules(factory)
+            if seed_rules(factory):
+                print("Scoring rules: updated a default rule that had not been edited by hand.")
         existing = set(inspect(engine).get_table_names())
         with engine.connect() as conn:
             for table in Base.metadata.sorted_tables:

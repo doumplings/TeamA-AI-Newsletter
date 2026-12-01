@@ -60,15 +60,30 @@ def _printable(text: str) -> str:
     return text.encode(encoding, "replace").decode(encoding)
 
 
-def _retry_after(response: httpx.Response) -> float | None:
-    """Wait asked for by a 429: Telegram and Discord put it in the JSON body, others in a header."""
+def _reason(note: dict) -> str:
+    """One personal adjustment in words, e.g. '"Orion" is on your watch list (+25)'."""
+    points = f"{note['points']:+d}"
+    if note.get("kind") == "word":
+        return f"\"{note['label']}\" is on your watch list ({points})"
+    return f"you weight {note['label'].lower()} {points}"
+
+
+def _body_retry_after(response: httpx.Response) -> float | None:
+    """The wait Telegram and Discord put in a 429's JSON body, or None when the body has none."""
     try:
         body = response.json()
         value = body.get("retry_after") or (body.get("parameters") or {}).get("retry_after")
-        if value is not None:
-            return float(value)
+        return None if value is None else float(value)
     except (ValueError, AttributeError, TypeError):
-        pass
+        # Not JSON, or no number in it: the caller falls back to the Retry-After header.
+        return None
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    """Wait asked for by a 429: Telegram and Discord put it in the JSON body, others in a header."""
+    wait = _body_retry_after(response)
+    if wait is not None:
+        return wait
     try:
         return float(response.headers["Retry-After"])
     except (KeyError, ValueError):
@@ -85,13 +100,20 @@ class ChannelAdapter:
     def mask(self, contact: str) -> str:
         return "•••" + contact[-3:]
 
-    def format_message(self, item, source_name: str) -> Message:
+    def format_message(self, item, source_name: str, personal_score=None, personal_notes=None) -> Message:
         """Turn a story into a message: source, headline, level, one-line summary and link (UC-14).
 
-        The headline is the subject (the email subject line; shown in bold elsewhere).
+        The headline is the subject (the email subject line; shown in bold elsewhere). When the
+        subscriber's own priorities changed the score (Equation 6.4), the message gives their
+        level and says why.
         """
-        level = getattr(item.importance_level, "value", item.importance_level) or "low"
-        text = f"{str(level).capitalize()} importance · {source_name}"
+        level = str(getattr(item.importance_level, "value", item.importance_level) or "low")
+        text = f"{level.capitalize()} importance · {source_name}"
+        if personal_notes and personal_score is not None:
+            from classifier.service import level_for  # the API needs the classifier only here
+            mine = level_for(int(personal_score)).value
+            text = f"{mine.capitalize()} importance for you ({level} for everyone else) · {source_name}"
+            text += "\nWhy: " + "; ".join(_reason(n) for n in personal_notes)
         summary = _shorten(item.summary or item.body or "", SUMMARY_LIMIT)
         if summary:
             text += f"\n\n{summary}"

@@ -9,6 +9,8 @@ import type {
   ImportanceLevel,
   NewsView,
   PipelineStatusView,
+  PrioritiesRequest,
+  PrioritiesView,
   ProfileView,
   SendTestResult,
   SourceView,
@@ -50,8 +52,14 @@ export interface ApiClient {
   setFollowedSources(sourceIds: number[]): Promise<ProfileView>;
   getSources(): Promise<SourceView[]>;
 
-  /** Newest collected news from the sources the subscriber follows. */
+  /** Newest collected news from the sources the subscriber follows, scored for this subscriber. */
   getNews(limit?: number): Promise<NewsView[]>;
+
+  // Personal priorities (UC-23): what is important to one subscriber is not always important to another
+  getPriorities(): Promise<PrioritiesView>;
+  setPriorities(req: PrioritiesRequest): Promise<PrioritiesView>;
+  /** The latest news scored with priorities that are not saved yet. */
+  previewPriorities(req: PrioritiesRequest): Promise<NewsView[]>;
 
   // History (UC-8)
   getHistory(page: number): Promise<HistoryPageView>;
