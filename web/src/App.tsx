@@ -12,6 +12,7 @@ import HistoryPage from './pages/HistoryPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import NotificationsPage from './pages/NotificationsPage';
+import PrioritiesPage from './pages/PrioritiesPage';
 import RegisterPage from './pages/RegisterPage';
 
 /** Sends signed-out visitors to the login page, then back where they wanted to go. */
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="/setup" element={<RequireAuth><ChannelSetupPage /></RequireAuth>} />
             <Route path="/dashboard" element={<RequireAuth><AppLayout /></RequireAuth>}>
               <Route index element={<DashboardPage />} />
+              <Route path="priorities" element={<PrioritiesPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="history" element={<HistoryPage />} />
               <Route path="admin/sources" element={<RequireAdmin><AdminSourcesPage /></RequireAdmin>} />

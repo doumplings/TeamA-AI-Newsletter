@@ -103,3 +103,22 @@ def test_a_broken_rule_pattern_is_reported_and_the_rest_still_apply(factory, mak
 def test_phrases_match_as_whole_phrases(words):
     pattern = re.compile(words_pattern(words), re.IGNORECASE)
     assert pattern.search(f"the {words[0].upper()} is here") and not pattern.search(words[0].replace(" ", "x"))
+
+
+def test_general_availability_counts_as_a_release():
+    """Report 3, Table 41: "now generally available" scored 30 (Low); it is a K1 release."""
+    result = score(story("Gemini 4 Flash is now generally available"), OFFICIAL, RULES)
+    assert result.score == 70 and level_for(result.score) == ImportanceLevel.high
+
+
+def test_seed_rules_upgrades_an_untouched_old_default_but_not_a_tuned_rule(factory):
+    from classifier.rules import K1_WORDS_V1
+    with factory.begin() as db:
+        db.add(ScoringRule(code="K1", name="New model release", pattern=words_pattern(K1_WORDS_V1), weight=40))
+        db.add(ScoringRule(code="K2", name="Tuned by hand", pattern=r"\bsunset\b", weight=30))
+    assert seed_rules(factory) == 1
+    assert seed_rules(factory) == 0  # already current
+    with factory() as db:
+        rules = {r.code: r for r in db.scalars(select(ScoringRule))}
+    assert "generally" in rules["K1"].pattern
+    assert rules["K2"].pattern == r"\bsunset\b" and rules["K2"].weight == 30

@@ -12,6 +12,8 @@ import type {
   ImportanceLevel,
   NewsView,
   PipelineStatusView,
+  PrioritiesRequest,
+  PrioritiesView,
   ProfileView,
   SendTestResult,
   SourceView,
@@ -100,6 +102,16 @@ export class HttpApiClient implements ApiClient {
   }
   async getNews(limit = 10) {
     return (await this.http.get<NewsView[]>('/news', { params: { limit } })).data;
+  }
+
+  async getPriorities() {
+    return (await this.http.get<PrioritiesView>('/priorities')).data;
+  }
+  async setPriorities(req: PrioritiesRequest) {
+    return (await this.http.put<PrioritiesView>('/priorities', req)).data;
+  }
+  async previewPriorities(req: PrioritiesRequest) {
+    return (await this.http.post<NewsView[]>('/priorities/preview', req)).data;
   }
 
   // ---- History ----

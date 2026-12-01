@@ -6,3 +6,11 @@ __pycache__/
 .pytest_cache/
 .venv/
 .DS_Store
+
+# Test reports from run_tests.py
+reports/
+.coverage
+
+# Netlify CLI link state and the demo newsroom data
+.netlify/
+.demo/

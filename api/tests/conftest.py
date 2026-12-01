@@ -23,7 +23,9 @@ def _create_test_database() -> None:
     except psycopg.OperationalError as e:
         pytest.exit(f"Tests need a local PostgreSQL server: {e}", returncode=2)
     with psycopg.connect(f"dbname={TEST_DB}", autocommit=True) as conn:
-        conn.execute(SCHEMA.read_text())
+        conn.execute(SCHEMA.read_text(encoding="utf-8"))
+        for migration in sorted((SCHEMA.parent / "migrations").glob("*.sql")):
+            conn.execute(migration.read_text(encoding="utf-8"))
 
 
 _create_test_database()

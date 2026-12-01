@@ -98,7 +98,7 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-6 pb-20">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
+        <h1 className="text-title">Channels</h1>
         <p className="text-sm text-slate-600">Choose where news goes and how important it must be for each channel.</p>
       </div>
 

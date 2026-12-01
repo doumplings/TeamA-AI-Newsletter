@@ -510,9 +510,49 @@ class Delivery(Base):
     sent_at: Mapped[datetime | None]
     last_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[CreatedAt]
+    # Migration 0002: the subscriber's personal score when queued, and the adjustments behind it.
+    personal_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    personal_notes: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
 
     item: Mapped[NewsItem] = relationship(back_populates="deliveries")
     channel: Mapped[ChannelConnection | None] = relationship(back_populates="deliveries")
+
+
+class TopicPreference(Base):
+    """A subscriber's own weight for one scoring rule's topic (``topic_preferences``, migration 0002)."""
+
+    __tablename__ = "topic_preferences"
+    __table_args__ = (
+        CheckConstraint(
+            "adjustment BETWEEN -40 AND 40 AND adjustment <> 0", name="ck_topic_preferences_adjustment"
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("subscriber_profiles.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    rule_id: Mapped[int] = mapped_column(
+        SmallInteger, ForeignKey("scoring_rules.rule_id", ondelete="CASCADE"), primary_key=True
+    )
+    adjustment: Mapped[int] = mapped_column(SmallInteger)
+
+
+class WatchWord(Base):
+    """A word or name one subscriber watches (``watch_words``, migration 0002)."""
+
+    __tablename__ = "watch_words"
+    __table_args__ = (
+        CheckConstraint("points BETWEEN -50 AND 50 AND points <> 0", name="ck_watch_words_points"),
+        CheckConstraint("length(btrim(word)) >= 2", name="ck_watch_words_word"),
+    )
+
+    watch_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("subscriber_profiles.user_id", ondelete="CASCADE")
+    )
+    word: Mapped[str] = mapped_column(String(40))
+    points: Mapped[int] = mapped_column(SmallInteger)
+    created_at: Mapped[CreatedAt]
 
 
 class CycleRun(Base):
@@ -538,6 +578,7 @@ class CycleRun(Base):
 # Expression indexes reference mapped columns, so they are declared after the classes.
 Index("uq_users_email_lower", func.lower(User.email), unique=True)
 Index("ix_news_items_published_at", NewsItem.published_at.desc())
+Index("uq_watch_words_user_word", WatchWord.user_id, func.lower(WatchWord.word), unique=True)
 
 # ---------------------------------------------------------------------------
 # Repositories
@@ -860,23 +901,67 @@ class NewsItemRepository(_Repository):
         return self.db.scalars(stmt).all()
 
 
+class Recipient(NamedTuple):
+    """A channel that may receive an item, before importance is checked (``DeliveryRepository.recipients``)."""
+
+    channel_id: int
+    user_id: int
+    threshold: ImportanceLevel  # the channel's own level, or the subscriber's default
+
+
+class PersonalDelivery(NamedTuple):
+    """Input row for ``DeliveryRepository.enqueue``: who gets the item, at what personal score and why."""
+
+    channel_id: int
+    personal_score: Decimal | None = None
+    personal_notes: list[dict[str, Any]] | None = None
+
+
+class PriorityRepository(_Repository):
+    """Persistence for subscribers' personal priorities: topic weights and watch words (migration 0002)."""
+
+    def topics(self, user_ids: Sequence[int]) -> dict[int, dict[int, int]]:
+        """``{user_id: {rule_id: adjustment}}`` for the given subscribers (only those with any)."""
+        result: dict[int, dict[int, int]] = {}
+        for row in self.db.scalars(select(TopicPreference).where(TopicPreference.user_id.in_(user_ids))):
+            result.setdefault(row.user_id, {})[row.rule_id] = row.adjustment
+        return result
+
+    def watch_words(self, user_ids: Sequence[int]) -> dict[int, list[tuple[str, int]]]:
+        """``{user_id: [(word, points), ...]}`` for the given subscribers, oldest word first."""
+        result: dict[int, list[tuple[str, int]]] = {}
+        stmt = select(WatchWord).where(WatchWord.user_id.in_(user_ids)).order_by(WatchWord.watch_id)
+        for row in self.db.scalars(stmt):
+            result.setdefault(row.user_id, []).append((row.word, row.points))
+        return result
+
+    def replace(self, user_id: int, topics: dict[int, int], words: Sequence[tuple[str, int]]) -> None:
+        """Replace one subscriber's priorities; zero adjustments are not stored."""
+        self.db.execute(delete(TopicPreference).where(TopicPreference.user_id == user_id))
+        self.db.execute(delete(WatchWord).where(WatchWord.user_id == user_id))
+        self.db.add_all(
+            TopicPreference(user_id=user_id, rule_id=rule_id, adjustment=adjustment)
+            for rule_id, adjustment in topics.items()
+            if adjustment
+        )
+        self.db.add_all(WatchWord(user_id=user_id, word=word, points=points) for word, points in words)
+        self.db.flush()
+
+
 class DeliveryRepository(_Repository):
     """Persistence for the delivery queue."""
 
-    def enqueue_for_item(self, item_id: int) -> int:
-        """Queue the item for every eligible channel and stamp ``dispatched_at``.
+    def recipients(self, item_id: int) -> list[Recipient]:
+        """Channels that may receive the item before importance is checked.
 
-        Duplicates (``duplicate_of IS NOT NULL``) get no deliveries, since the
-        original already went out; they are still stamped so they leave the queue.
-
-        Eligible: enabled and verified, effective threshold
-        ``COALESCE(min_importance, default_threshold) <= importance_level``, and
-        the owner follows the item's source (``follows_all`` or a
-        ``followed_sources`` row). Returns the number of deliveries created.
+        Enabled and verified, and the owner follows the item's source (``follows_all``
+        or a ``followed_sources`` row). A repeat (``duplicate_of`` set) has none: the
+        original already went out. The Dispatcher compares each subscriber's personal
+        level with ``threshold``.
         """
         cc, sp, ni, fs = ChannelConnection, SubscriberProfile, NewsItem, FollowedSource
-        eligible = (
-            select(ni.item_id, cc.channel_id)
+        stmt = (
+            select(cc.channel_id, cc.user_id, func.coalesce(cc.min_importance, sp.default_threshold))
             .select_from(cc)
             .join(sp, sp.user_id == cc.user_id)
             .join(ni, ni.item_id == item_id)
@@ -884,21 +969,33 @@ class DeliveryRepository(_Repository):
                 ni.duplicate_of.is_(None),
                 cc.is_enabled.is_(True),
                 cc.is_verified.is_(True),
-                # A NULL (unclassified) level compares as NULL, so it matches nothing.
-                func.coalesce(cc.min_importance, sp.default_threshold) <= ni.importance_level,
                 or_(
                     sp.follows_all.is_(True),
                     exists().where(fs.user_id == sp.user_id, fs.source_id == ni.source_id),
                 ),
             )
+            .order_by(cc.channel_id)
         )
-        stmt = (
-            pg_insert(Delivery)
-            .from_select(["item_id", "channel_id"], eligible)
-            .on_conflict_do_nothing(constraint="uq_deliveries_item_channel")
-            .returning(Delivery.delivery_id)
-        )
-        created = len(self.db.scalars(stmt).all())
+        return [Recipient(*row) for row in self.db.execute(stmt)]
+
+    def enqueue(self, item_id: int, rows: Sequence[PersonalDelivery]) -> int:
+        """Queue the item for the given channels and stamp ``dispatched_at``; return deliveries created.
+
+        A channel that already has this item is skipped (``uq_deliveries_item_channel``).
+        """
+        created = 0
+        if rows:
+            stmt = (
+                pg_insert(Delivery)
+                .values([
+                    {"item_id": item_id, "channel_id": r.channel_id,
+                     "personal_score": r.personal_score, "personal_notes": r.personal_notes}
+                    for r in rows
+                ])
+                .on_conflict_do_nothing(constraint="uq_deliveries_item_channel")
+                .returning(Delivery.delivery_id)
+            )
+            created = len(self.db.scalars(stmt).all())
         self.db.execute(
             update(NewsItem)
             .where(

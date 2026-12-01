@@ -7,9 +7,9 @@ import type { CycleType, PipelineStatusView } from '../types';
 const REFRESH_MS = 10_000;
 
 const CYCLE_STYLE: Record<CycleType, string> = {
-  scrape: 'bg-sky-100 text-sky-700',
-  classify: 'bg-violet-100 text-violet-700',
-  dispatch: 'bg-emerald-100 text-emerald-700',
+  scrape: 'bg-ink/5 text-ink',
+  classify: 'bg-ink/15 text-ink',
+  dispatch: 'bg-ink text-white',
 };
 
 /** Pipeline status (admin only): counts at each stage and the latest collector cycles. Refreshes itself. */
@@ -56,7 +56,7 @@ export default function AdminPipelinePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Pipeline</h1>
+          <h1 className="text-title">Pipeline</h1>
           <p className="text-sm text-slate-600">What the collector, classifier and sender are doing right now.</p>
         </div>
         <div className="flex items-center gap-3">
@@ -69,7 +69,7 @@ export default function AdminPipelinePage() {
 
       {groups.map((g) => (
         <section key={g.title}>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{g.title}</h2>
+          <h2 className="mb-2 border-b-2 border-ink pb-2 text-base font-bold text-ink">{g.title}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {g.tiles.map(([label, value]) => (
               <div key={label} className="card p-5">
@@ -90,7 +90,7 @@ export default function AdminPipelinePage() {
           <p className="px-5 py-8 text-center text-sm text-slate-500">No cycles have run yet.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b-2 border-ink text-sm text-ink-mute">
               <tr>
                 <th className="px-5 py-3 font-semibold">Cycle</th>
                 <th className="px-3 py-3 font-semibold">Started</th>

@@ -25,7 +25,9 @@ def init_db() -> None:
     if engine.dialect.name != "postgresql":
         raise RuntimeError("DATABASE_URL must point to PostgreSQL (the schema.sql database the collector uses).")
     if not inspect(engine).has_table("channel_connections"):
-        raise RuntimeError("The database has no tables yet. Run once:  psql -d ainews -f schema.sql  (from the repo root)")
+        raise RuntimeError("The database has no tables yet. Run once from the repo root:  python init_db.py")
+    if not inspect(engine).has_table("watch_words"):
+        raise RuntimeError("The database needs migrations/0002 (personal priorities). Run once:  python init_db.py")
     # Same list the collector seeds, so both processes agree on source ids.
     seed_source(SessionLocal)
 

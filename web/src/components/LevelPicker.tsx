@@ -25,7 +25,7 @@ export function LevelPicker({
 }) {
   const options: (ImportanceLevel | null)[] = allowDefault ? [null, ...ORDER] : ORDER;
   return (
-    <div role="radiogroup" aria-label={name} className="inline-flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+    <div role="radiogroup" aria-label={name} className="inline-flex flex-wrap gap-0.5 rounded-md border border-rule bg-white p-0.5">
       {options.map((opt) => {
         const selected = value === opt;
         const label = opt === null ? `Default${defaultLevel ? ` (${LEVEL_LABEL[defaultLevel]})` : ''}` : LEVEL_LABEL[opt];
@@ -37,8 +37,8 @@ export function LevelPicker({
             aria-checked={selected}
             disabled={disabled}
             onClick={() => onChange(opt)}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50 ${
-              selected ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            className={`rounded px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50 ${
+              selected ? 'bg-ink text-white' : 'text-ink-mute hover:text-ink'
             }`}
           >
             {label}

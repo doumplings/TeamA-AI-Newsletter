@@ -13,7 +13,7 @@ import signal
 from datetime import datetime, timedelta, timezone
 from threading import Event
 
-from sqlalchemy import update
+from sqlalchemy import inspect, update
 
 from classifier import seed_rules
 from collector.config import load_settings
@@ -63,6 +63,9 @@ def main():
 
     engine = make_engine(config.DATABASE_URL)
     factory = make_session_factory(engine)
+    if not inspect(engine).has_table("watch_words"):
+        engine.dispose()
+        raise SystemExit("The database needs migrations/0002 (personal priorities). Run once:  python init_db.py")
     try:
         seed_source(factory)
         seed_rules(factory)

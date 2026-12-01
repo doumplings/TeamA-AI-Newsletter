@@ -8,10 +8,13 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 
+from decimal import Decimal
+
 from sqlalchemy import func, update
 
+from classifier.personal import load_priorities, matched_rules, personal_score, reaches
 from models import (CycleRunRepository, CycleType, DeliveryRepository, DeliveryStatus,
-                    NewsItem, NewsItemRepository)
+                    NewsItem, NewsItemRepository, PersonalDelivery)
 from .retry import RetryHandler
 
 log = logging.getLogger("ainews.notifier")
@@ -42,22 +45,37 @@ class Dispatcher:
     def dispatch_pending(self):
         """For each undispatched item, queue one Delivery per recipient channel (UC-13).
 
-        Recipients are chosen by one SQL query (``DeliveryRepository.enqueue_for_item``):
-        enabled and verified, level high enough, source followed. Queuing and marking the
-        item dispatched happen in the same transaction.
+        One SQL query finds the channels that may receive it (``DeliveryRepository.recipients``:
+        enabled and verified, source followed, not a repeat). Then each subscriber's personal
+        score (Equation 6.4, ``classifier.personal``) is compared with the channel's level.
+        Queuing and marking the item dispatched happen in the same transaction.
         """
         dispatched = queued = stale = 0
         cutoff = datetime.now(timezone.utc) - self.max_item_age
         with self.factory.begin() as db:
-            deliveries = DeliveryRepository(db)
             for item in NewsItemRepository(db).undispatched(self.batch_size):
                 if item.collected_at < cutoff:
                     db.execute(update(NewsItem).where(NewsItem.item_id == item.item_id).values(dispatched_at=func.now()))
                     stale += 1
                 else:
-                    queued += deliveries.enqueue_for_item(item.item_id)
+                    queued += self._queue(db, item)
                 dispatched += 1
         return {"items_dispatched": dispatched, "deliveries_queued": queued, "stale_items_skipped": stale}
+
+    def _queue(self, db, item):
+        """Queue one item for every recipient whose personal level reaches their channel's level."""
+        deliveries = DeliveryRepository(db)
+        recipients = deliveries.recipients(item.item_id)
+        users = sorted({r.user_id for r in recipients})
+        priorities = load_priorities(db, users) if users else {}
+        topics = matched_rules(db, [item.item_id])[item.item_id] if priorities else {}
+        personal = {u: personal_score(item, topics, priorities.get(u)) for u in users}
+        rows = [
+            PersonalDelivery(r.channel_id, Decimal(personal[r.user_id].score), personal[r.user_id].notes or None)
+            for r in recipients
+            if reaches(personal[r.user_id].level, r.threshold)
+        ]
+        return deliveries.enqueue(item.item_id, rows)
 
     def send_due(self):
         """Send every due delivery through its channel's adapter (UC-14), oldest first.
@@ -91,7 +109,9 @@ class Dispatcher:
         channel, item = delivery.channel, delivery.item
         try:
             adapter = self.adapter_for(channel.channel_type)
-            result = adapter.send(self.decrypt(channel.contact_encrypted), adapter.format_message(item, item.source.name))
+            message = adapter.format_message(item, item.source.name, personal_score=delivery.personal_score,
+                                             personal_notes=delivery.personal_notes)
+            result = adapter.send(self.decrypt(channel.contact_encrypted), message)
         except Exception as exc:
             # Type only: exception text can carry a webhook URL or bot token.
             result = SendResult(False, False, f"Send error: {type(exc).__name__}")

@@ -1,6 +1,6 @@
-"""SubscriberController: profile, followed sources, history, latest news (UC-6, UC-7, UC-8),
-plus a "send me a sample" endpoint so the dashboard can prove delivery works
-before the classifier and dispatcher are merged.
+"""SubscriberController: profile, followed sources, personal priorities, history, latest
+news (UC-6, UC-7, UC-8, UC-23), plus a "send me a sample" endpoint so a subscriber can
+check that their channels work.
 """
 import math
 import random
@@ -11,6 +11,11 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
+
+from classifier.personal import (MAX_WATCH_WORDS, WORD_SHAPE, Priorities, load_priorities, matched_rules,
+                                 personal_score, reaches)
+from classifier.service import level_for
+from models import PriorityRepository, ScoringRule
 
 from .. import adapters
 from ..adapters import Message
@@ -31,11 +36,16 @@ from ..schemas import (
     DeliveryView,
     HistoryPageView,
     NewsView,
+    PrioritiesRequest,
+    PrioritiesView,
     ProfileView,
+    ReasonView,
     SampleResult,
     SourcesRequest,
     SourceView,
     ThresholdRequest,
+    TopicView,
+    WatchWordView,
 )
 from ..security import decrypt_contact
 
@@ -102,9 +112,8 @@ def list_sources(_: User = Depends(current_user), db: Session = Depends(get_db))
     ]
 
 
-@router.get("/news", response_model=list[NewsView])
-def latest_news(limit: int = Query(10, ge=1, le=50), user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Newest items the collector stored from the sources this subscriber follows."""
+def _latest(db: Session, user: User, limit: int):
+    """Newest originals from the sources this subscriber follows, with their source names."""
     profile = db.get(SubscriberProfile, user.user_id)
     stmt = (
         select(NewsItem, Source.name)
@@ -115,8 +124,15 @@ def latest_news(limit: int = Query(10, ge=1, le=50), user: User = Depends(curren
     )
     if not profile.follows_all:
         stmt = stmt.where(NewsItem.source_id.in_(select(FollowedSource.source_id).where(FollowedSource.user_id == user.user_id)))
-    return [
-        NewsView(
+    return profile, db.execute(stmt).all()
+
+
+def _news_views(db: Session, profile: SubscriberProfile, rows, priorities: Priorities | None) -> list[NewsView]:
+    """News with each story's own score and this subscriber's personal score (Equation 6.4)."""
+    topics = matched_rules(db, [item.item_id for item, _ in rows]) if rows and priorities else {}
+    views = []
+    for item, name in rows:
+        view = NewsView(
             item_id=item.item_id,
             title=item.title,
             link=item.url,
@@ -125,8 +141,77 @@ def latest_news(limit: int = Query(10, ge=1, le=50), user: User = Depends(curren
             importance_level=item.importance_level,
             published_at=item.published_at or item.collected_at,
         )
-        for item, name in db.execute(stmt)
-    ]
+        if item.importance_level is not None:
+            mine = personal_score(item, topics.get(item.item_id, {}), priorities)
+            view.importance_score = int(item.importance_score)
+            view.personal_score, view.personal_level = mine.score, mine.level
+            view.reasons = [ReasonView(**n) for n in mine.notes]
+            view.notifies = reaches(mine.level, profile.default_threshold)
+        views.append(view)
+    return views
+
+
+@router.get("/news", response_model=list[NewsView])
+def latest_news(limit: int = Query(10, ge=1, le=50), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Newest items the collector stored from the sources this subscriber follows, scored for them."""
+    profile, rows = _latest(db, user, limit)
+    return _news_views(db, profile, rows, load_priorities(db, [user.user_id]).get(user.user_id))
+
+
+# ----- personal priorities (UC-23, Equation 6.4) -----
+
+def _priorities_view(db: Session, user_id: int) -> PrioritiesView:
+    repository = PriorityRepository(db)
+    mine = repository.topics([user_id]).get(user_id, {})
+    rules = db.scalars(select(ScoringRule).where(ScoringRule.is_active).order_by(ScoringRule.code))
+    return PrioritiesView(
+        topics=[TopicView(rule_id=r.rule_id, code=r.code, name=r.name, weight=r.weight, adjustment=mine.get(r.rule_id, 0))
+                for r in rules],
+        watch_words=[WatchWordView(word=w, points=p) for w, p in repository.watch_words([user_id]).get(user_id, [])],
+    )
+
+
+def _checked(db: Session, req: PrioritiesRequest) -> tuple[dict[int, int], list[tuple[str, int]]]:
+    """Validate a priorities request: active topics only; watch words cleaned, distinct, non-zero."""
+    active = set(db.scalars(select(ScoringRule.rule_id).where(ScoringRule.is_active)))
+    topics = {t.rule_id: t.adjustment for t in req.topics}
+    if unknown := set(topics) - active:
+        raise HTTPException(422, f"Unknown topics: {sorted(unknown)}")
+    words, seen = [], set()
+    for w in req.watch_words:
+        word = " ".join(w.word.split())
+        if not WORD_SHAPE.match(word):
+            raise HTTPException(422, f"\"{word}\" can't be watched. Use letters, digits, spaces, or - . + #")
+        if w.points == 0:
+            raise HTTPException(422, f"Give \"{word}\" some points up or down.")
+        if word.lower() not in seen:
+            seen.add(word.lower())
+            words.append((word, w.points))
+    if len(words) > MAX_WATCH_WORDS:
+        raise HTTPException(422, f"Up to {MAX_WATCH_WORDS} watch words.")
+    return {k: v for k, v in topics.items() if v}, words
+
+
+@router.get("/priorities", response_model=PrioritiesView)
+def get_priorities(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _priorities_view(db, user.user_id)
+
+
+@router.put("/priorities", response_model=PrioritiesView)
+def set_priorities(req: PrioritiesRequest, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    topics, words = _checked(db, req)
+    PriorityRepository(db).replace(user.user_id, topics, words)
+    db.commit()
+    return _priorities_view(db, user.user_id)
+
+
+@router.post("/priorities/preview", response_model=list[NewsView])
+def preview_priorities(req: PrioritiesRequest, limit: int = Query(12, ge=1, le=50),
+                       user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The latest stories scored with priorities that are not saved yet, to show what would change."""
+    topics, words = _checked(db, req)
+    profile, rows = _latest(db, user, limit)
+    return _news_views(db, profile, rows, Priorities.build(topics, words))
 
 
 @router.get("/history", response_model=HistoryPageView)
@@ -150,6 +235,10 @@ def get_history(page: int = Query(1, ge=1), user: User = Depends(current_user), 
             channel_type=channel_type,
             status=d.status,
             sent_at=d.sent_at,
+            importance_score=int(d.item.importance_score) if d.item.importance_score is not None else None,
+            personal_score=int(d.personal_score) if d.personal_score is not None else None,
+            personal_level=level_for(int(d.personal_score)) if d.personal_notes else d.item.importance_level,
+            reasons=[ReasonView(**n) for n in d.personal_notes or []],
         )
         for d, channel_type in rows
     ]
