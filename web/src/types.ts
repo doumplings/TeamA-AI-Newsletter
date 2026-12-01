@@ -65,6 +65,8 @@ export interface DeliveryView {
   personalScore?: number | null;
   personalLevel?: ImportanceLevel | null;
   reasons?: ReasonView[];
+  /** The subscriber it went to; only sent to administrators, who see everyone's deliveries. */
+  recipient?: string | null;
 }
 
 /** An item the collector stored; importanceLevel stays null until it is scored. */

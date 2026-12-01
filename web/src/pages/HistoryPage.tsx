@@ -1,12 +1,15 @@
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { Alert, ChannelIcon, LevelBadge, PageHeader, PageSpinner, Reasons, ScoreBar, StatusBadge } from '../components/ui';
 import { useLoad } from '../lib/useLoad';
 import type { DeliveryView } from '../types';
 import { CHANNEL_LABEL } from '../types';
 
-/** Notification history, newest first, with why each story reached you (UC-8, HistoryPage in Section 8). */
+/** Notification history, newest first, with why each story reached you (UC-8, HistoryPage in Section 8).
+ *  An administrator has no channels of their own, so they see every subscriber's deliveries. */
 export default function HistoryPage() {
+  const isAdmin = useAuth().account?.role === 'admin';
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get('page')) || 1);
   const { data, error, loading } = useLoad(() => api.getHistory(page), [page]);
@@ -15,7 +18,11 @@ export default function HistoryPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="History">Every story sent to you, newest first, with the score it had for you and why.</PageHeader>
+      <PageHeader title="History">
+        {isAdmin
+          ? 'Every story sent to every subscriber, newest first, with who it went to and the score it had for them.'
+          : 'Every story sent to you, newest first, with the score it had for you and why.'}
+      </PageHeader>
 
       {loading ? (
         <PageSpinner />
@@ -24,13 +31,17 @@ export default function HistoryPage() {
       ) : data.items.length === 0 ? (
         <div className="border-t-2 border-ink py-14">
           <p className="font-bold">Nothing sent yet</p>
-          <p className="mt-1 text-sm text-ink-mute">When a story reaches your line, it is sent to your channels and listed here.</p>
+          <p className="mt-1 text-sm text-ink-mute">
+            {isAdmin
+              ? 'When a story reaches a subscriber’s line, it is sent to their channels and listed here.'
+              : 'When a story reaches your line, it is sent to your channels and listed here.'}
+          </p>
         </div>
       ) : (
         <>
           <div className="border-t-2 border-ink">
             <div className="hidden grid-cols-[minmax(0,1fr)_11rem_8rem_6.5rem_7rem] gap-5 border-b border-rule py-2 text-sm font-semibold text-ink-mute md:grid">
-              <span>Story</span><span>Score for you</span><span>Channel</span><span>Status</span><span className="text-right">Sent</span>
+              <span>Story</span><span>{isAdmin ? 'Score for them' : 'Score for you'}</span><span>Channel</span><span>Status</span><span className="text-right">Sent</span>
             </div>
             <ul>{data.items.map((d) => <Row key={d.deliveryId} d={d} />)}</ul>
           </div>
@@ -52,7 +63,11 @@ function Row({ d }: { d: DeliveryView }) {
     <li className="grid gap-x-5 gap-y-2 border-b border-rule py-4 md:grid-cols-[minmax(0,1fr)_11rem_8rem_6.5rem_7rem] md:items-start">
       <div className="min-w-0">
         <a href={d.link} target="_blank" rel="noreferrer" className="headline hover:underline">{d.title}</a>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-mute">{d.sourceName} <LevelBadge level={level} prefix={d.reasons?.length ? 'For you: ' : ''} /></p>
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-mute">
+          {d.sourceName}
+          {d.recipient && <span>· to <span className="font-semibold text-ink">{d.recipient}</span></span>}
+          <LevelBadge level={level} prefix={d.reasons?.length ? (d.recipient ? 'For them: ' : 'For you: ') : ''} />
+        </p>
         {d.reasons && d.reasons.length > 0 && <div className="mt-1.5"><Reasons reasons={d.reasons} /></div>}
       </div>
       <div className="pt-1">

@@ -10,15 +10,20 @@ Run from anywhere (uses the same PostgreSQL DATABASE_URL as the API):
 It also adds an administrator (admin@ainewsletter.dev / admin1234 unless you pass
 --admin-email / --admin-password), who sees the Admin pages: Sources (UC-9) and Pipeline.
 
+If DEMO_DISCORD_WEBHOOK is set in .env (or --channel-discord is passed), the demo
+account also gets a verified Discord channel, so live deliveries show up in Discord.
+
 Running it again replaces the demo account and its history, so it is safe to repeat.
 """
 import argparse
+import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import delete, func, select
 
-from app.db import SessionLocal  # also puts the repo root on the path (app/__init__.py)
+from app.adapters import DiscordAdapter
+from app.db import SessionLocal  # also puts the repo root on the path (app/__init__.py); loads .env
 from app.main import init_db
 from app.models import (
     ChannelConnection,
@@ -141,7 +146,7 @@ def seed_admin(email: str, password: str) -> None:
     print(f"Admin account: {email} / {password}")
 
 
-def seed(email: str, password: str, channel_email: str) -> None:
+def seed(email: str, password: str, channel_email: str, discord_webhook: str = "") -> None:
     init_db()  # checks the schema and adds the collector's sources if the database is new
     with SessionLocal() as db:
         # Start clean: deleting the user cascades to the profile, channels and sessions.
@@ -170,6 +175,21 @@ def seed(email: str, password: str, channel_email: str) -> None:
             created_at=_at("10-01 09:05"),
         )
         db.add(channel)
+        if discord_webhook:
+            # A real Discord channel, so the live part of the demo lands somewhere the room can see.
+            db.execute(delete(ChannelConnection).where(
+                ChannelConnection.channel_type == ChannelType.discord,
+                ChannelConnection.contact_hash == contact_hash(discord_webhook)))
+            db.add(ChannelConnection(
+                user_id=user.user_id,
+                channel_type=ChannelType.discord,
+                contact_encrypted=encrypt_contact(discord_webhook),
+                contact_hash=contact_hash(discord_webhook),
+                is_enabled=True,
+                is_verified=True,
+                verified_at=_at("10-01 09:06"),
+                created_at=_at("10-01 09:06"),
+            ))
 
         sources = _source_ids(db)
         for name, title, link, level, published in DEMO_NEWS:
@@ -196,6 +216,8 @@ def seed(email: str, password: str, channel_email: str) -> None:
 
     print(f"Demo account: {email} / {password}")
     print(f"Email channel: {channel_email} (verified)")
+    if discord_webhook:
+        print("Discord channel: the webhook in DEMO_DISCORD_WEBHOOK (verified)")
     print(f"History: {len(DEMO_NEWS)} deliveries ({len(FAILED)} failed, {len(QUEUED)} queued)")
 
 
@@ -204,9 +226,14 @@ if __name__ == "__main__":
     parser.add_argument("--email", default="demo@ainewsletter.dev")
     parser.add_argument("--password", default="demo1234")
     parser.add_argument("--channel-email", help="address shown on the email channel (default: --email)")
+    parser.add_argument("--channel-discord", default=os.environ.get("DEMO_DISCORD_WEBHOOK", ""),
+                        help="Discord webhook URL for a second channel (default: DEMO_DISCORD_WEBHOOK in .env)")
     parser.add_argument("--admin-email", default="admin@ainewsletter.dev")
     parser.add_argument("--admin-password", default="admin1234")
     args = parser.parse_args()
     email = args.email.strip().lower()
-    seed(email, args.password, (args.channel_email or email).strip().lower())
+    webhook = args.channel_discord.strip()
+    if webhook and (problem := DiscordAdapter().validate_contact(webhook)):
+        parser.error(f"--channel-discord: {problem}")
+    seed(email, args.password, (args.channel_email or email).strip().lower(), webhook)
     seed_admin(args.admin_email.strip().lower(), args.admin_password)

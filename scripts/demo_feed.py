@@ -6,6 +6,10 @@
     python scripts/demo_feed.py publish pricing      # publish a preset story, then follow it through the pipeline
     python scripts/demo_feed.py publish "Title" --summary "One line"
     python scripts/demo_feed.py presets              # list the preset stories and the score each should get
+    python scripts/demo_feed.py reset                # remove earlier newsroom stories so the presets work again
+
+A preset can be published once per reset: the collector skips an exact repost (same headline
+and summary) of a story it already has (UC-11), so the newsroom refuses one and says why.
 
 The worker collects this feed like any other source: the terms review and robots.txt
 are checked, and stories published since the last check are stored, scored and sent.
@@ -150,6 +154,22 @@ def next_scrape(db):
     return max(0, round(gap - (datetime.now(timezone.utc) - starts[0]).total_seconds()))
 
 
+def earlier_copy(db, title, summary, before=None):
+    """An item already stored with this exact headline and summary, or None.
+
+    The collector skips such a story as a repost (UC-11), so publishing a preset a second
+    time would never get past "Collected". Returns (item_id, collected_at)."""
+    from sqlalchemy import or_, select
+    from models import NewsItem
+    if not summary:
+        return None
+    query = select(NewsItem.item_id, NewsItem.collected_at).where(
+        NewsItem.title == title, or_(NewsItem.summary == summary, NewsItem.body == summary))
+    if before is not None:
+        query = query.where(NewsItem.collected_at < before)
+    return db.execute(query.order_by(NewsItem.item_id).limit(1)).first()
+
+
 def status(db, story):
     """Where one story is in the pipeline: collected, scored, queued, delivered."""
     from sqlalchemy import select
@@ -158,6 +178,9 @@ def status(db, story):
     item = db.scalar(select(NewsItem).where(NewsItem.canonical_url == canonicalize(story.link)))
     out = {"id": story.id, "title": story.title, "published": story.published, "stage": "published"}
     if item is None:
+        copy = earlier_copy(db, story.title, story.summary, before=story.when)
+        if copy is not None:
+            out.update(stage="repost", repost_of=copy.item_id)
         return out
 
     def after(when):
@@ -192,6 +215,49 @@ def status(db, story):
     return out
 
 
+def already_collected(title, summary):
+    """Why this story cannot be published again, or None when it can."""
+    f = factory()
+    if f is None:
+        return None
+    try:
+        with f() as db:
+            copy = earlier_copy(db, " ".join(title.split()), " ".join(summary.split()))
+    except Exception:  # database unreachable: publish anyway, the page will show what happens
+        return None
+    if copy is None:
+        return None
+    return (f"Already collected as news item #{copy.item_id} at {copy.collected_at:%H:%M} UTC. The collector skips an "
+            f"exact repost (same headline and summary), so it would stop at Collected. Pick another story, edit the "
+            f"text, or run: python scripts/demo_feed.py reset")
+
+
+def reset(yes=False):
+    """Remove earlier newsroom stories, from the feed and from the database, so the presets work again."""
+    f = factory()
+    if f is None:
+        sys.exit("Set DATABASE_URL in .env first.")
+    from sqlalchemy import delete, select
+    from models import Delivery, NewsItem, Source
+    with f.begin() as db:
+        source_id = db.scalar(select(Source.source_id).where(Source.url == f"{BASE}/feed.xml"))
+        items = [] if source_id is None else db.scalars(
+            select(NewsItem.item_id).where(NewsItem.source_id == source_id)).all()
+        deliveries = db.scalars(select(Delivery.delivery_id).where(Delivery.item_id.in_(items))).all() if items else []
+        print(f"{len(load())} stories in the feed; {len(items)} news items from {SOURCE_NAME} "
+              f"with {len(deliveries)} deliveries (their history entries) in the database.")
+        if not yes and input("Delete them? [y/N] ").strip().lower() != "y":
+            print("Nothing deleted.")
+            return
+        if items:
+            db.execute(delete(Delivery).where(Delivery.item_id.in_(items)))
+            db.execute(delete(NewsItem).where(NewsItem.item_id.in_(items)))  # rule matches cascade
+    with _lock:
+        if DATA.exists():
+            DATA.write_text("[]", encoding="utf-8")
+    print("Done. Every preset can be published again.")
+
+
 def statuses():
     f = factory()
     stories = list(reversed(load()))[:12]
@@ -214,6 +280,9 @@ def follow(story, timeout=REQ15_LIMIT):
         with f() as db:
             s = status(db, story)
             wait = next_scrape(db) if s["stage"] == "published" else None
+        if s["stage"] == "repost":
+            print(f"Skipped    an exact repost of news item #{s['repost_of']}: the collector does not store it again")
+            return
         if s["stage"] == "published" and "wait" not in shown and wait is not None:
             print(f"           waiting for the worker's next scrape (about {wait} s)")
             shown.add("wait")
@@ -288,7 +357,11 @@ for (const [key, [title, , expect]] of Object.entries(presets)) {
   b.onclick = () => send({preset: key}); box.appendChild(b);
 }
 document.getElementById('custom').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); send({title: f.get('title'), summary: f.get('summary')}); e.target.reset(); };
-async function send(body) { await fetch('/api/publish', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); refresh(); }
+async function send(body) {
+  const r = await fetch('/api/publish', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) alert((await r.json().catch(() => ({}))).error || 'Could not publish');
+  refresh();
+}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 function step(label, done, now, text) { return `<div class="step ${done ? 'done' : now ? 'now' : ''}"><b>${label}</b>${text}</div>`; }
 async function refresh() {
@@ -296,6 +369,10 @@ async function refresh() {
   document.getElementById('next').textContent = !data.database ? 'No database configured: cannot follow stories' : data.next_scrape == null ? '' : `Next scrape in about ${data.next_scrape} s`;
   if (!data.stories.length) return;
   document.getElementById('stories').innerHTML = data.stories.map(s => {
+    if (s.stage === 'repost') return `<div class="story"><h3>${esc(s.title)}</h3><div class="steps">
+      ${step('Published', true, false, new Date(s.published).toLocaleTimeString())}
+      ${step('Collected', false, false, `skipped: an exact repost of news item #${s.repost_of}`)}</div>
+      <div class="who">The collector skips a story whose headline and summary it already has (UC-11). Publish a different story, or run <code>python scripts/demo_feed.py reset</code> to reuse the presets.</div></div>`;
     const order = ['published', 'collected', 'scored', 'dispatched', 'delivered'], at = order.indexOf(s.stage);
     const sent = (s.deliveries || []).filter(d => d.sent != null).length, total = (s.deliveries || []).length;
     const who = (s.deliveries || []).map(d => `<div>${d.status === 'sent' ? '✓' : '…'} ${esc(d.channel)} → ${esc(d.to)}${d.why.length ? ` · personal ${d.personal_score}: ${d.why.map(w => esc(w.label) + ' ' + (w.points > 0 ? '+' : '') + w.points).join(', ')}` : ''}</div>`).join('');
@@ -322,7 +399,10 @@ class Newsroom(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass  # the browser closed the tab or reloaded mid-reply; nothing to show in the demo window
 
     def do_GET(self):
         path = urlsplit(self.path).path
@@ -369,6 +449,9 @@ class Newsroom(BaseHTTPRequestHandler):
         if len(title.strip()) < 3:
             self._send(400, '{"error": "a headline is needed"}', "application/json")
             return
+        if problem := already_collected(title, summary):
+            self._send(409, json.dumps({"error": problem}), "application/json")
+            return
         story = publish(title, summary)
         print(f'[newsroom] published "{story.title}"', flush=True)
         self._send(200, json.dumps(asdict(story)), "application/json")
@@ -410,6 +493,8 @@ def main():
     p.add_argument("title", help="a preset name, or a headline")
     p.add_argument("--summary", default="")
     p.add_argument("--no-follow", action="store_true", help="publish and exit")
+    r = sub.add_parser("reset", help="remove earlier newsroom stories (feed and database) so presets work again")
+    r.add_argument("--yes", action="store_true", help="do not ask first")
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -426,8 +511,12 @@ def main():
     elif args.command == "presets":
         for key, (title, _, expect) in PRESETS.items():
             print(f"{key:<11} {title}\n            expected: {expect}")
+    elif args.command == "reset":
+        reset(args.yes)
     else:
         title, summary = (PRESETS[args.title][:2] if args.title in PRESETS else (args.title, args.summary))
+        if problem := already_collected(title, summary):
+            sys.exit(problem)
         story = publish(title, summary)
         if args.no_follow:
             print(f'Published "{story.title}"')

@@ -110,6 +110,7 @@ class DeliveryView(CamelModel):
     personal_score: int | None = None   # the subscriber's own score when it was queued
     personal_level: ImportanceLevel | None = None
     reasons: list[ReasonView] = []
+    recipient: str | None = None  # the subscriber it went to; only filled in for administrators
 
 
 class NewsView(CamelModel):

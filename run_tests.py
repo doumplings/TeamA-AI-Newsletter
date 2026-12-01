@@ -1,12 +1,13 @@
 """Run every automated test suite, measure coverage, and report the results against
 the test designs (Report 2 and Report 3, Section 11).
 
-    python run_tests.py              # all three suites with coverage; reports in reports/
+    python run_tests.py              # all four suites with coverage; reports in reports/
     python run_tests.py --no-cov     # faster: no coverage
-    python run_tests.py -k ut0       # only tests whose names match (passed on to pytest)
+    python run_tests.py -k ut0       # only tests whose names match (pytest -k; Vitest -t)
 
-The pipeline and Web API suites need a PostgreSQL server reachable through PGHOST,
-PGPORT, PGUSER (and PGPASSWORD if it asks for one); see docs/SETUP.md.
+The pipeline and Web API suites need PostgreSQL. If PGHOST/PGPORT/PGUSER (and PGPASSWORD)
+do not reach a server, a throwaway one is started (the pgserver package) and removed after.
+The web suite (Vitest) needs Node.js; it installs the web packages itself the first time.
 
 Writes:
     reports/test-report.html     every test grouped by design ID, and coverage against the targets
@@ -44,6 +45,7 @@ SUITES = [
     Suite("pipeline", "Pipeline (collector, classifier, notifier, scheduler)", ROOT, ["tests"]),
     Suite("api", "Web API", ROOT / "api", []),
     Suite("discord", "Discord prototype", ROOT / "NewsDistribution", ["tests"]),
+    Suite("web", "Web client (Vitest)", ROOT / "web", []),
 ]
 
 # What each design ID tests (Report 2, Section 11; Report 3, Tables 37, 39 and 40).
@@ -140,12 +142,71 @@ def design_ids(suite, name):
         return [f"{found.group(1).upper()}-{found.group(2)}"]
     if base in NAMED:
         return NAMED[base]
+    if suite == "web":  # Vitest names carry the ID in the title, e.g. "UT-20: three wrong codes..."
+        return [f"{a}-{n}" for a, n in re.findall(r"\b(UT|IT|ST)-(\d{2})\b", name)] or ["BUILD"]
     if suite == "api":
         return ["IT-07"]  # every API test runs the Web API and database together over HTTP
     return ["BUILD"]
 
 
+def postgres_reachable():
+    """True when the libpq settings (PGHOST, PGPORT, PGUSER, PGPASSWORD) reach a server."""
+    import psycopg
+    try:
+        psycopg.connect("dbname=postgres", connect_timeout=3).close()
+        return True
+    except psycopg.OperationalError:
+        return False
+
+
+def start_embedded_postgres():
+    """Start a throwaway PostgreSQL server (the pgserver package ships its own binaries) and
+    point the libpq settings at it, so the suites run on a machine with no PostgreSQL installed.
+    Returns the server handle; it stops and deletes its data when the handle is cleaned up."""
+    import tempfile
+    from urllib.parse import parse_qs, urlsplit
+    try:
+        import pgserver
+    except ImportError:
+        sys.exit("No PostgreSQL server found and pgserver is not installed. Run:\n"
+                 "    pip install -r requirements.txt\n"
+                 "or point PGHOST/PGPORT/PGUSER/PGPASSWORD at a server you have.")
+    print("No PostgreSQL server found: starting a throwaway one for the tests...", flush=True)
+    server = pgserver.get_server(tempfile.mkdtemp(prefix="ainews-test-pg-"), cleanup_mode="delete")
+    uri = urlsplit(server.get_uri())
+    host = parse_qs(uri.query).get("host", [uri.hostname or ""])[0]  # a socket folder on Linux/macOS
+    os.environ.update(PGHOST=host, PGUSER=uri.username or "postgres", PGPASSWORD=uri.password or "")
+    if uri.port:
+        os.environ["PGPORT"] = str(uri.port)
+    return server
+
+
+def run_web_suite(suite, name_filter):
+    """The web client's Vitest tests. Installs the web packages first if they are missing."""
+    import shutil
+    xml = REPORTS / f"{suite.key}.xml"
+    print(f"\n=== {suite.name} ===", flush=True)
+    npm = shutil.which("npm")
+    if not npm:
+        print("Skipped: Node.js (npm) is not installed. Get it from https://nodejs.org", flush=True)
+        return 0, xml
+    started = time.monotonic()
+    if not (suite.cwd / "node_modules" / ".bin").exists():
+        print("Installing the web packages (npm ci), once...", flush=True)
+        if subprocess.call([npm, "ci", "--no-audit", "--no-fund"], cwd=suite.cwd):
+            return 1, xml
+    command = [npm, "exec", "--", "vitest", "run", "--passWithNoTests", "--reporter=dot",
+               "--reporter=junit", f"--outputFile.junit={xml}"]
+    if name_filter:
+        command += ["-t", name_filter]
+    code = subprocess.call(command, cwd=suite.cwd)
+    print(f"({time.monotonic() - started:.1f} s)", flush=True)
+    return code, xml
+
+
 def run_suite(suite, coverage, extra):
+    if suite.key == "web":
+        return run_web_suite(suite, extra[1] if extra else None)
     xml = REPORTS / f"{suite.key}.xml"
     command = [sys.executable, "-m", "pytest", *suite.args, "-q", "-p", "no:cacheprovider",
                f"--junitxml={xml}", *extra]
@@ -311,12 +372,17 @@ def main():
         old.unlink(missing_ok=True)
     extra = ["-k", args.k] if args.k else []
     started = time.monotonic()
+    server = None if postgres_reachable() else start_embedded_postgres()
     codes, results = [], []
-    for suite in SUITES:
-        code, xml = run_suite(suite, not args.no_cov, extra)
-        # 5 = nothing matched -k in this suite, which is fine when filtering.
-        codes.append(0 if (code == 5 and args.k) else code)
-        results += read_junit(suite, xml)
+    try:
+        for suite in SUITES:
+            code, xml = run_suite(suite, not args.no_cov, extra)
+            # 5 = nothing matched -k in this suite, which is fine when filtering.
+            codes.append(0 if (code == 5 and args.k) else code)
+            results += read_junit(suite, xml)
+    finally:
+        if server is not None:
+            server.cleanup()
     elapsed = time.monotonic() - started
 
     coverage_rows = []
