@@ -13,6 +13,7 @@ import html
 import logging
 import re
 import smtplib
+import sys
 from dataclasses import dataclass
 from email.message import EmailMessage
 
@@ -50,6 +51,13 @@ SUMMARY_LIMIT = 300
 def _shorten(text: str, limit: int) -> str:
     text = " ".join((text or "").split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _printable(text: str) -> str:
+    """Text the console can show. A Windows console using a legacy code page cannot print
+    every character a headline may hold (e.g. a non-breaking hyphen); unprintable ones become "?"."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return text.encode(encoding, "replace").decode(encoding)
 
 
 def _retry_after(response: httpx.Response) -> float | None:
@@ -171,8 +179,9 @@ class EmailAdapter(ChannelAdapter):
         body = message.text + (f"\n\nRead more: {message.link}" if message.link else "")
         if not config.SMTP_HOST:
             # Dev fallback: no mail server configured, so print the email instead.
-            log.warning("SMTP not configured. Email to %s:\n  Subject: %s\n  %s", contact, message.subject, body)
-            print(f"\n=== EMAIL (console mode) to {contact} ===\nSubject: {message.subject}\n{body}\n", flush=True)
+            log.warning("SMTP not configured. Email to %s:\n  Subject: %s\n  %s",
+                        contact, _printable(message.subject), _printable(body))
+            print(_printable(f"\n=== EMAIL (console mode) to {contact} ===\nSubject: {message.subject}\n{body}\n"), flush=True)
             return SendResult(True)
         msg = EmailMessage()
         msg["From"] = config.SMTP_FROM

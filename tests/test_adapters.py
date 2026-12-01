@@ -90,3 +90,17 @@ def test_a_network_error_is_retried_and_never_stores_the_address(post, monkeypat
     monkeypatch.setattr(adapters.httpx, "post", down)
     result = DiscordAdapter().send(HOOK, Message("s", "t"))
     assert (result.ok, result.permanent) == (False, False) and "webhooks" not in result.error
+
+
+def test_console_email_survives_characters_a_windows_console_cannot_show(monkeypatch, capsys):
+    """Without SMTP the email is printed. A cp1252 console has no non-breaking hyphen (U+2011);
+    that must not turn into a failed send."""
+    import io
+    import sys
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+    monkeypatch.setattr(adapters.config, "SMTP_HOST", "")
+    result = EmailAdapter().send("a@example.com", Message("Small‑scale models ship", "High importance · Acme"))
+    assert result.ok
+    console.flush()
+    assert b"Small?scale models ship" in console.buffer.getvalue()

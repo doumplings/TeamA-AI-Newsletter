@@ -6,7 +6,7 @@ const LENGTH = 6;
  * Six boxes for the verification code (Section 10.2, Change 3):
  *  - the cursor starts in the first box
  *  - typing moves to the next box, Backspace moves back
- *  - pasting a whole code fills every box
+ *  - pasting a whole code, or the phone autofilling it, fills every box
  *  - onComplete fires by itself after the 6th digit, so there is no "Verify" click
  *
  * To clear it (for example after a wrong code), change its `key` prop.
@@ -25,11 +25,16 @@ export function CodeInput({ onComplete, disabled = false }: { onComplete: (code:
   }
 
   function handleChange(i: number, value: string) {
-    const digit = value.replace(/\D/g, '').slice(-1);
+    let typed = value.replace(/\D/g, '');
+    // Typing next to the digit already in the box gives two digits: keep the new one.
+    if (typed.length === 2 && digits[i] && typed.includes(digits[i])) typed = typed.replace(digits[i], '');
+    // Several digits at once (phone code autofill, or keys typed faster than focus moves):
+    // fill this box and the ones after it, as paste does.
     const next = [...digits];
-    next[i] = digit;
+    if (!typed) next[i] = '';
+    for (let k = 0; k < typed.length && i + k < LENGTH; k++) next[i + k] = typed[k];
     update(next);
-    if (digit && i < LENGTH - 1) refs.current[i + 1]?.focus();
+    if (typed) refs.current[Math.min(i + typed.length, LENGTH - 1)]?.focus();
   }
 
   function handleKeyDown(i: number, e: KeyboardEvent<HTMLInputElement>) {
@@ -67,7 +72,7 @@ export function CodeInput({ onComplete, disabled = false }: { onComplete: (code:
           disabled={disabled}
           inputMode="numeric"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
-          maxLength={1}
+          maxLength={LENGTH}
           aria-label={`Digit ${i + 1}`}
           className="h-12 w-10 rounded-lg border border-slate-300 text-center text-lg font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-50 sm:h-14 sm:w-12"
         />
