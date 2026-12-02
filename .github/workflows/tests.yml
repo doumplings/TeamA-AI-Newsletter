@@ -1,3 +1,6 @@
+# written by: Derek Oum, Paulen Chhun
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Kim Seng Srun
 # Runs every automated test on each push and pull request (Report 2, Section 11).
 # The Python suites run against a real PostgreSQL 17 server, as they do locally; the
 # summary table (tests by design ID, coverage against targets) appears on the run's page.

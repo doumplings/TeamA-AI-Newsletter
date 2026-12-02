@@ -1,3 +1,6 @@
+# written by: Derek Oum, Paulen Chhun
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Kim Seng Srun
 """JobRunner: the Scheduler (Report 2 Sections 8.2 and 9.3)."""
 import threading
 import time

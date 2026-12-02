@@ -1,3 +1,6 @@
+# written by: Derek Oum, Sokhom Sidhisakdeh Chhin
+# tested by: Kim Seng Srun
+# debugged by: Likheng Yeo
 """ImportanceClassifier (UC-12). UT-01 to UT-08 from Report 2, Table 11-1."""
 import re
 from types import SimpleNamespace

@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Derek Oum
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Passwords, sessions, verification codes, channel contacts and the signed Telegram token."""
 import base64
 import hashlib

@@ -1,3 +1,6 @@
+# written by: Derek Oum, Likheng Yeo
+# tested by: Kim Seng Srun
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Notification: queues classified items for subscribers and sends them (UC-13, UC-14, UC-15).
 
 The channel adapters and the contact cipher are the ones the Web API already uses

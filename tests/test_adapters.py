@@ -1,3 +1,6 @@
+# written by: Derek Oum, Kim Seng Srun
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Likheng Yeo
 """Channel adapters (UC-14). UT-26 to UT-28 from Report 2: contact formats, the message, and how replies are read."""
 from types import SimpleNamespace
 

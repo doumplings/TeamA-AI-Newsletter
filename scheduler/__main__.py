@@ -1,3 +1,6 @@
+# written by: Derek Oum
+# tested by: Paulen Chhun
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Run the worker: scrape, classify and dispatch cycles on their intervals.
 
     python -m scheduler                 # every 15 min / 2 min / 2 min (Report 2, Section 9.3)

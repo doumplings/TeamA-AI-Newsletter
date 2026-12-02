@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Derek Oum
+// tested by: Sokhom Sidhisakdeh Chhin
+// debugged by: Likheng Yeo
 import { Link } from 'react-router-dom';
 import { ChannelIcon, LevelBadge, Logo } from '../components/ui';
 import { useAuth } from '../context/AuthContext';

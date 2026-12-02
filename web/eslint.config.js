@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun
+// tested by: Paulen Chhun
+// debugged by: Likheng Yeo
 import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'

@@ -1,3 +1,6 @@
+# written by: Sokhom Sidhisakdeh Chhin
+# tested by: Derek Oum
+# debugged by: Likheng Yeo
 """Shared types for the message sender (piece 9).
 
 Mirrors the design in Report 2: ChannelAdapter, Message and SendResult.

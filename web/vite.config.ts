@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun
+// tested by: Derek Oum
+// debugged by: Likheng Yeo
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 

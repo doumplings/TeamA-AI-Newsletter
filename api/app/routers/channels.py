@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """ChannelController: a subscriber's notification channels (UC-4, UC-5).
 
 Verification (ChannelVerifier in Section 8):

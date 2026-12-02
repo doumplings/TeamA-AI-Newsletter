@@ -1,3 +1,6 @@
+# written by: Derek Oum, Sokhom Sidhisakdeh Chhin
+# tested by: Likheng Yeo
+# debugged by: Paulen Chhun
 """Deduplicator (UC-11). UT-09 to UT-12 from Report 2, using the worked examples of Section 6.3.3."""
 from datetime import datetime, timedelta, timezone
 

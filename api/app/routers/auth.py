@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Derek Oum
+# debugged by: Likheng Yeo
 """AuthController: register, log in, log out (UC-2, UC-3)."""
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy import delete, func, select

@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun
+// tested by: Paulen Chhun
+// debugged by: Derek Oum
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 
 const LENGTH = 6;

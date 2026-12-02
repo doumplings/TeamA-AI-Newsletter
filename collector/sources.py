@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Paulen Chhun
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Default sources for the local collector testing API."""
 from models import Source, SourceType
 from sqlalchemy import update

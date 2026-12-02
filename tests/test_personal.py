@@ -1,3 +1,6 @@
+# written by: Derek Oum, Sokhom Sidhisakdeh Chhin
+# tested by: Paulen Chhun
+# debugged by: Kim Seng Srun
 """Personal importance, Equation 6.4 (classifier/personal.py). UT-38 to UT-41, added in Report 3.
 
 What is important to one subscriber is not always important to another: the same story

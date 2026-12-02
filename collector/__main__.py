@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """Run the dedicated collector worker (30-second cadence by default)."""
 import argparse
 import json

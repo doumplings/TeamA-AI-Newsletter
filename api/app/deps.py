@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Derek Oum
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Shared request helpers: who is signed in (Authenticator.currentAccount)."""
 from datetime import datetime, timezone
 

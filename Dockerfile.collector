@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Paulen Chhun
+# debugged by: Sokhom Sidhisakdeh Chhin
 FROM python:3.13-slim
 WORKDIR /app
 COPY requirements.txt ./

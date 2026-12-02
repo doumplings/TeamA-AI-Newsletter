@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Derek Oum
+// tested by: Paulen Chhun
+// debugged by: Likheng Yeo
 import type { ApiClient } from './ApiClient';
 import { ApiError } from './ApiClient';
 import { FAKE_NEWS, FAKE_SOURCES, slugLink } from './fakeData';

@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Sokhom Sidhisakdeh Chhin
+// tested by: Paulen Chhun
+// debugged by: Likheng Yeo
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';

@@ -1,3 +1,6 @@
+# written by: Likheng Yeo, Derek Oum
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """One atomic transaction per source; durable cycle reporting."""
 import json
 import os

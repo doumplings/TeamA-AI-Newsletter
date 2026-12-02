@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Derek Oum
 """Normalize feeds, HTML cards, JSON API results, and URLs."""
 import calendar
 import re

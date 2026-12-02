@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun
+// tested by: Likheng Yeo
+// debugged by: Sokhom Sidhisakdeh Chhin
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';

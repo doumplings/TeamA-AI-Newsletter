@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Derek Oum
+// tested by: Paulen Chhun
+// debugged by: Derek Oum
 // Data shapes shared with the Web API.
 // These mirror Table 8-3 (enumerations) and Table 8-4 (request and view types)
 // in Report 2 Part 2, so the client and the FastAPI server speak the same JSON.

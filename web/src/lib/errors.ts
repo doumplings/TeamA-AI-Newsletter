@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun
+// tested by: Sokhom Sidhisakdeh Chhin
+// debugged by: Likheng Yeo
 import { ApiError } from '../api';
 
 export function errorMessage(e: unknown): string {

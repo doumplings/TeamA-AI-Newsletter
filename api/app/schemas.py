@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun, Derek Oum
+# tested by: Paulen Chhun
+# debugged by: Derek Oum
 """JSON shapes of the API (Table 8-4 in Report 2). Field names are camelCase on the wire."""
 from datetime import datetime
 from typing import Any

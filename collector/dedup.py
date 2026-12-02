@@ -1,3 +1,6 @@
+# written by: Derek Oum, Sokhom Sidhisakdeh Chhin
+# tested by: Likheng Yeo
+# debugged by: Paulen Chhun
 """Same-story check (UC-11, Report 2 Sections 6.3.3 and 9.1.2).
 
 Exact copies are already blocked by the unique canonical URL. Different sites

@@ -1,3 +1,6 @@
+// written by: Derek Oum, Paulen Chhun
+// tested by: Kim Seng Srun
+// debugged by: Likheng Yeo
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
