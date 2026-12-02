@@ -31,6 +31,7 @@ from ..models import (
     Source,
     SubscriberProfile,
     User,
+    UserRole,
 )
 from ..schemas import (
     DeliveryView,
@@ -218,7 +219,14 @@ def preview_priorities(req: PrioritiesRequest, limit: int = Query(12, ge=1, le=5
 def get_history(page: int = Query(1, ge=1), user: User = Depends(current_user), db: Session = Depends(get_db)):
     # Deliveries reach the subscriber through their channels. A removed channel
     # keeps its deliveries (channel_id becomes NULL, C2) but they leave this list.
-    mine = select(Delivery, ChannelConnection.channel_type).join(ChannelConnection).where(ChannelConnection.user_id == user.user_id)
+    # An administrator has no channels of their own, so they see every subscriber's
+    # deliveries, each with who it went to.
+    is_admin = user.role == UserRole.admin
+    mine = (select(Delivery, ChannelConnection.channel_type, User.email)
+            .join(ChannelConnection, Delivery.channel_id == ChannelConnection.channel_id)
+            .join(User, ChannelConnection.user_id == User.user_id))
+    if not is_admin:
+        mine = mine.where(ChannelConnection.user_id == user.user_id)
     total = db.scalar(select(func.count()).select_from(mine.subquery())) or 0
     total_pages = max(1, math.ceil(total / PAGE_SIZE))
     page = min(page, total_pages)
@@ -239,8 +247,9 @@ def get_history(page: int = Query(1, ge=1), user: User = Depends(current_user), 
             personal_score=int(d.personal_score) if d.personal_score is not None else None,
             personal_level=level_for(int(d.personal_score)) if d.personal_notes else d.item.importance_level,
             reasons=[ReasonView(**n) for n in d.personal_notes or []],
+            recipient=email if is_admin else None,
         )
-        for d, channel_type in rows
+        for d, channel_type, email in rows
     ]
     return HistoryPageView(items=items, page=page, total_pages=total_pages)
 

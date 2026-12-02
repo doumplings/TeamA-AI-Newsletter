@@ -94,3 +94,22 @@ def test_pipeline_status_counts_rows_and_lists_recent_cycles(signed_in):
     assert counts["subscribers"] == 0 and counts["verifiedChannels"] == 0   # the only account is the admin
     assert [r["cycleType"] for r in status["runs"]] == ["classify", "scrape"]   # newest first
     assert status["runs"][1]["itemsProcessed"] == 1 and status["runs"][0]["finishedAt"] is None
+
+
+def test_admin_history_shows_every_subscribers_deliveries(signed_in, client, fakes):
+    """The admin account has no channels, so its History lists everyone's deliveries and who got each."""
+    from app.models import ChannelType
+    ch = signed_in.post("/channels", json={"channelType": "email", "contact": "seng@example.com"}).json()
+    signed_in.post(f"/channels/{ch['channelId']}/test")
+    signed_in.post(f"/channels/{ch['channelId']}/verify", json={"code": fakes[ChannelType.email].last_code()})
+    signed_in.post("/deliveries/sample")
+    mine = signed_in.get("/history").json()["items"]
+    assert len(mine) == 1 and mine[0]["recipient"] is None       # subscribers are not told their own address
+
+    client.post("/auth/logout")
+    client.post("/auth/register", json={"email": "boss@example.com", "password": "password123"})
+    with SessionLocal() as db:
+        db.execute(update(User).where(User.email == "boss@example.com").values(role=UserRole.admin))
+        db.commit()
+    seen = client.get("/history").json()["items"]
+    assert [(d["title"], d["recipient"]) for d in seen] == [(mine[0]["title"], "seng@example.com")]
