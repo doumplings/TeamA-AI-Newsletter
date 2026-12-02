@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parent
 REPORTS = ROOT / "reports"
 COVERAGE_FILE = REPORTS / ".coverage"
 
+# idk adding sth
 
 @dataclass
 class Suite:
