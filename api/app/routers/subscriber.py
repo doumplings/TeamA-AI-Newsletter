@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun, Derek Oum
+# tested by: Paulen Chhun
+# debugged by: Sokhom Sidhisakdeh Chhin
 """SubscriberController: profile, followed sources, personal priorities, history, latest
 news (UC-6, UC-7, UC-8, UC-23), plus a "send me a sample" endpoint so a subscriber can
 check that their channels work.

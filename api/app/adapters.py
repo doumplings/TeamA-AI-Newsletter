@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun, Derek Oum
+# tested by: Paulen Chhun
+# debugged by: Derek Oum
 """Channel adapters: how a message actually reaches Telegram, Discord, or email.
 
 Mirrors ChannelAdapter / TelegramAdapter / DiscordAdapter / EmailAdapter from

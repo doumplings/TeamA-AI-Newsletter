@@ -1,3 +1,6 @@
+-- written by: Derek Oum, Paulen Chhun
+-- tested by: Kim Seng Srun
+-- debugged by: Sokhom Sidhisakdeh Chhin
 -- AI Newsletter — migration 0002: personal priorities (PostgreSQL 16+)
 --
 -- What is important to one subscriber is not always important to another. The global

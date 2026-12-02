@@ -1,3 +1,6 @@
+// written by: Derek Oum, Paulen Chhun
+// tested by: Kim Seng Srun
+// debugged by: Likheng Yeo
 // Adds DOM matchers such as toHaveValue and toHaveFocus, and starts each test from a clean page.
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';

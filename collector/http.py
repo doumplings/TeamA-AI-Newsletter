@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Derek Oum
 """Centralized policy checks, pacing, conditional HTTP, and bounded retries."""
 import os
 import time

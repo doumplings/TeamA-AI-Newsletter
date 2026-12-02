@@ -1,3 +1,6 @@
+# written by: Derek Oum, Likheng Yeo
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Kim Seng Srun
 """What happens after a failed send (UC-15, Report 2 Sections 6.3.4 and 9.1.5).
 
 The wait doubles each time: 1, 2, 4, then 8 minutes, up to 5 tries in total,

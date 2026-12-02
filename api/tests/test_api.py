@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Paulen Chhun
+# debugged by: Derek Oum
 """API tests for sign-up, channel setup + code check, and the dashboard."""
 from datetime import datetime, timedelta, timezone
 

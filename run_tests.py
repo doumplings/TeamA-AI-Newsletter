@@ -1,3 +1,6 @@
+# written by: Derek Oum, Kim Seng Srun
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """Run every automated test suite, measure coverage, and report the results against
 the test designs (Report 2 and Report 3, Section 11).
 

@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Likheng Yeo
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Settings read from environment variables (or a .env file next to this folder)."""
 import os
 from pathlib import Path

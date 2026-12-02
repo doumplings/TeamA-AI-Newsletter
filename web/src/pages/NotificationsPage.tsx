@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Likheng Yeo
+// tested by: Derek Oum
+// debugged by: Sokhom Sidhisakdeh Chhin
 import { useState } from 'react';
 import { api } from '../api';
 import { ChannelConnector } from '../components/ChannelConnector';

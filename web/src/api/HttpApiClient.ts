@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Derek Oum
+// tested by: Likheng Yeo
+// debugged by: Paulen Chhun
 import axios, { AxiosError, type AxiosInstance } from 'axios';
 import type { ApiClient } from './ApiClient';
 import { ApiError } from './ApiClient';

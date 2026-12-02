@@ -1,3 +1,6 @@
+# written by: Derek Oum, Paulen Chhun
+# tested by: Kim Seng Srun
+# debugged by: Likheng Yeo
 """Put the web app on Netlify, connected to the API running on this computer.
 
     python scripts/go_public.py                  # tunnel to the API on port 8000, build, deploy, stay open
@@ -137,7 +140,8 @@ def main():
             time.sleep(1)
         print("The tunnel closed.")
     except KeyboardInterrupt:
-        pass
+        # Ctrl+C is the normal way to stop; the finally block closes the tunnel.
+        print("\nClosing the tunnel; the site's data stops until the next run.", flush=True)
     finally:
         if tunnel.poll() is None:
             tunnel.terminate()

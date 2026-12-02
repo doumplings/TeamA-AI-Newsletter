@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """Load collector settings without exposing credentials."""
 from pathlib import Path
 from dotenv import load_dotenv

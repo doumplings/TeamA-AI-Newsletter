@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Likheng Yeo
+# debugged by: Derek Oum
 """Telegram side of the "Open Telegram" link (TelegramWebhookController.receiveUpdate).
 
 When the subscriber presses Start, Telegram sends our bot "/start <token>".

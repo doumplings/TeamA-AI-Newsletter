@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun, Derek Oum
+# tested by: Paulen Chhun
+# debugged by: Derek Oum
 """AI Newsletter Web API (FastAPI).
 
 Run locally:  uvicorn app.main:app --reload --port 8000

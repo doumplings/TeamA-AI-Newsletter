@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Paulen Chhun
+# debugged by: Derek Oum
 """Serial polling on a fixed cadence, without overlapping or accumulating drift."""
 import logging
 import time

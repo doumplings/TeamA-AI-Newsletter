@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun, Derek Oum
+# tested by: Paulen Chhun
+# debugged by: Likheng Yeo
 import os
 import re
 from pathlib import Path

@@ -1,3 +1,6 @@
+# written by: Derek Oum, Sokhom Sidhisakdeh Chhin
+# tested by: Kim Seng Srun
+# debugged by: Paulen Chhun
 """Personal priorities through the Web API (UC-23, Equation 6.4). UT-42, added in Report 3."""
 from datetime import datetime, timezone
 from decimal import Decimal

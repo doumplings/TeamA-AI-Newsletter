@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun
+# tested by: Derek Oum
+# debugged by: Sokhom Sidhisakdeh Chhin
 """AI Newsletter Web API.
 
 The API shares the team's PostgreSQL schema with the collector: both use the root

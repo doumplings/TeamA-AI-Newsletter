@@ -1,3 +1,6 @@
+# written by: Derek Oum, Likheng Yeo
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """The stages joined through the database, as they run (IT-03 to IT-05 in Report 2):
 collect two feeds -> link the repeated story -> score -> queue and send."""
 from datetime import datetime, timedelta, timezone

@@ -1,3 +1,6 @@
+# written by: Derek Oum, Likheng Yeo
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """Demo Newsroom: a small RSS feed we control, to show the pipeline working by itself
 (Demo 2, part g) and to run system test ST-04 (REQ-15, delivery within 30 minutes) live.
 

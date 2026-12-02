@@ -1,3 +1,6 @@
+# written by: Derek Oum, Paulen Chhun
+# tested by: Kim Seng Srun
+# debugged by: Likheng Yeo
 """Shared fixtures for the pipeline tests (classifier, deduplicator, dispatcher, scheduler).
 
 Database tests run against a throwaway PostgreSQL database built from schema.sql,

@@ -1,3 +1,6 @@
+# written by: Paulen Chhun, Derek Oum
+# tested by: Kim Seng Srun
+# debugged by: Likheng Yeo
 """Fill the database with a demo account and a real-looking notification history.
 
 The news items are real articles (titles and links) published by the seeded

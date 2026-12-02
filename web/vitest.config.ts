@@ -1,3 +1,6 @@
+// written by: Derek Oum, Paulen Chhun
+// tested by: Kim Seng Srun
+// debugged by: Sokhom Sidhisakdeh Chhin
 import { defineConfig, mergeConfig } from 'vitest/config';
 import viteConfig from './vite.config';
 

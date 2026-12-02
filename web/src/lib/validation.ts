@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Likheng Yeo
+// tested by: Paulen Chhun
+// debugged by: Sokhom Sidhisakdeh Chhin
 import type { ChannelType } from '../types';
 
 // Client-side checks run before any request is sent (RegisterPage.validateForm).

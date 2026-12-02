@@ -1,3 +1,6 @@
+# written by: Derek Oum, Paulen Chhun
+# tested by: Likheng Yeo
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Set up a new database: create the tables from schema.sql, apply the migrations in
 migrations/, then add the default sources and scoring rules. Safe to run again: an
 existing schema is left alone and each migration only adds what is missing.

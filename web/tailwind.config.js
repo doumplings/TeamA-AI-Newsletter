@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Derek Oum
+// tested by: Paulen Chhun
+// debugged by: Sokhom Sidhisakdeh Chhin
 /** @type {import('tailwindcss').Config} */
 // Design tokens. Ink on cool paper; highlighter yellow ("mark") means one thing only:
 // this story reaches you. The older pages use indigo-* classes, so indigo is remapped

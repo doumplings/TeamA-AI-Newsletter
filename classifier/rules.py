@@ -1,3 +1,6 @@
+# written by: Derek Oum, Sokhom Sidhisakdeh Chhin
+# tested by: Likheng Yeo
+# debugged by: Kim Seng Srun
 """The keyword categories of the importance score (Report 2, Table 6-6b).
 
 Rules live in the ``scoring_rules`` table so they can be tuned or switched off

@@ -1,3 +1,6 @@
+# written by: Derek Oum
+# tested by: Paulen Chhun
+# debugged by: Likheng Yeo
 """JobRunner: the Scheduler actor realized in software (Report 2 Sections 5.1, 8.2 and 9.3).
 
 Each job runs on its own thread, on its own interval, and is never started again

@@ -1,3 +1,6 @@
+-- written by: Paulen Chhun, Derek Oum
+-- tested by: Kim Seng Srun
+-- debugged by: Likheng Yeo
 -- AI Newsletter — migration 0001: initial schema (PostgreSQL 16)
 -- Single source of truth for the database schema, with the later changes in migrations/
 -- (applied in order by init_db.py). models.py mirrors this file and the migrations.

@@ -1,3 +1,6 @@
+# written by: Kim Seng Srun, Paulen Chhun
+# tested by: Likheng Yeo
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Database connection: the shared PostgreSQL database (schema.sql) the collector also writes to."""
 from models import make_engine, make_session_factory
 

@@ -1,3 +1,6 @@
+# written by: Likheng Yeo
+# tested by: Paulen Chhun
+# debugged by: Sokhom Sidhisakdeh Chhin
 services:
   collector-db:
     image: postgres:16

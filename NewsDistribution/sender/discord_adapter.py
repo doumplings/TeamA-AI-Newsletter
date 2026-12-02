@@ -1,3 +1,6 @@
+# written by: Sokhom Sidhisakdeh Chhin, Derek Oum
+# tested by: Kim Seng Srun
+# debugged by: Likheng Yeo
 """Discord channel adapter: posts to a Discord webhook URL.
 
 No bot or token is needed; the webhook URL itself is the credential

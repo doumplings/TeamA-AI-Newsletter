@@ -1,3 +1,6 @@
+# written by: Derek Oum, Sokhom Sidhisakdeh Chhin
+# tested by: Likheng Yeo
+# debugged by: Paulen Chhun
 """Importance score and level (UC-12, Report 2 Sections 6.3.1, 6.3.2 and 9.1.3).
 
     Score = source points + keyword points + 5 x extra sources      (6.1)

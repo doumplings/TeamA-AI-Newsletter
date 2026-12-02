@@ -1,3 +1,6 @@
+// written by: Derek Oum, Paulen Chhun
+// tested by: Kim Seng Srun
+// debugged by: Sokhom Sidhisakdeh Chhin
 import { describe, expect, it } from 'vitest';
 import { maskContact, validateContact, validateEmail, validatePassword } from './validation';
 

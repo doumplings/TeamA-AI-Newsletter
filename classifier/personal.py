@@ -1,3 +1,6 @@
+# written by: Derek Oum
+# tested by: Sokhom Sidhisakdeh Chhin
+# debugged by: Paulen Chhun
 """Personal importance (Equation 6.4): what is important to one subscriber is not always
 important to another.
 

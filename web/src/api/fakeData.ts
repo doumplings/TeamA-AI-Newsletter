@@ -1,3 +1,6 @@
+// written by: Kim Seng Srun, Paulen Chhun
+// tested by: Likheng Yeo
+// debugged by: Sokhom Sidhisakdeh Chhin
 import type { ImportanceLevel, SourceView } from '../types';
 
 // Fake data used by MockApiClient. Headlines are made up for the demo.

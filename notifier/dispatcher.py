@@ -1,3 +1,6 @@
+# written by: Derek Oum, Likheng Yeo
+# tested by: Kim Seng Srun
+# debugged by: Sokhom Sidhisakdeh Chhin
 """Queue deliveries for newly classified items, then send the ones that are due
 (UC-13 and UC-14, Report 2 Sections 9.1.4 and 9.1.5).
 
