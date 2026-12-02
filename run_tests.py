@@ -18,6 +18,7 @@ Writes:
     reports/summary.md           the same summary in Markdown (also the GitHub Actions job summary)
     reports/<suite>.xml          JUnit XML for each suite
 """
+#testing test
 import argparse
 import html
 import json
